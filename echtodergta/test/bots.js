@@ -65,23 +65,28 @@ const kindOf = (src) => (P.GTA.some((g) => g.src === src) ? "gta" : "real");
   a.act({ a: "restart" });
   await a.next((m) => m.t === "state" && m.d.phase === "lobby");
   a.act({ a: "settings", mode: "mehrere", rounds: 5, look: "bearbeitet" });
+  for (const mod of ["ausschnitt", "blitz", "unscharf", "unscharf", "nonsense"]) a.act({ a: "settings", mod }); // unscharf on and off again
+  assert.deepStrictEqual((await a.next((m) => m.t === "state" && m.d.phase === "lobby" && m.d.mods.length === 2 && !m.d.mods.includes("unscharf"))).d.mods, ["ausschnitt", "blitz"]);
   a.act({ a: "start" });
   const s = (await a.next((m) => m.t === "state" && m.d.phase === "ask" && m.d.mode === "mehrere")).d;
   assert.strictEqual(s.q.pics.length, 4);
   const kinds = s.q.pics.map((p) => kindOf(p.src));
   assert.strictEqual(kinds.filter((k) => k === "gta").length, 1, "one GTA picture");
   assert.ok(s.q.pics.every((p) => p.look >= 1 && p.look <= 4), "every picture edited, real and GTA alike");
+  assert.deepStrictEqual(s.q.mods, ["ausschnitt", "blitz"]);
+  assert.ok(s.q.pics.every((p) => p.crop && p.crop.x >= 15 && p.crop.x <= 85 && p.crop.z > 1), "a crop for every picture");
   a.act({ a: "answer", pick: kinds.indexOf("gta") });
   b.act({ a: "answer", pick: 9 }); // out of range: ignored, Ben runs out of time
   const r = (await a.next((m) => m.t === "state" && m.d.phase === "reveal")).d;
   assert.strictEqual(r.q.answer, kinds.indexOf("gta"));
   assert.ok(r.result.picks[r.you].right);
+  assert.ok(r.result.picks[r.you].gain >= 150, "25 bonus points per modifier");
   assert.strictEqual(Object.values(r.result.picks).find((x) => !x.right).pick, null, "Ben gave no answer");
 
   // solo results: only known pictures count
   const solo = await fetch(`http://localhost:${PORT}/api/solo`, { method: "POST", body: JSON.stringify({ mode: "eins", answers: [{ src: pics.gta[0].src, right: true }, { src: "https://evil.example/x.jpg", right: true }] }) });
   assert.strictEqual(solo.status, 204);
 
-  console.log("PASS echtodergta: both modes, edited look, hidden answers, scoring, end, solo api");
+  console.log("PASS echtodergta: both modes, edited look, modifiers, hidden answers, scoring, end, solo api");
   done(0);
 })().catch((e) => { console.error("FAIL:", e); done(1); });
