@@ -82,8 +82,9 @@ input#code { letter-spacing: .3em; text-transform: uppercase; }
 .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(var(--z, 1)); transform-origin: var(--x, 50%) var(--y, 50%); }
 /* modifiers while asking: .ph holds the picture; --el = seconds already gone, so a redraw continues where it was */
 .ph { position: absolute; inset: 0; overflow: hidden; background: var(--card2); }
-.m-unscharf .ph { animation: unblur calc(var(--dur) * 1s) linear both; animation-delay: calc(var(--el) * -1s); }
-@keyframes unblur { from { filter: blur(28px); } 35% { filter: blur(12px); } 70% { filter: blur(3px); } to { filter: blur(0); } }
+/* unblur: fixed 15 s for every mode: fast in the first 7 s (28 → 4 px), then slowly to sharp */
+.m-unscharf .ph { animation: unblur 15s linear both; animation-delay: calc(var(--el) * -1s); }
+@keyframes unblur { from { filter: blur(28px); } 13% { filter: blur(16px); } 27% { filter: blur(9px); } 47% { filter: blur(4px); } 75% { filter: blur(1.5px); } to { filter: blur(0); } }
 .pic.m-schwarzweiss { filter: grayscale(1); }
 .m-blitz img { opacity: 0; }
 .m-blitz img.go { animation: blink 2s step-end both; animation-delay: calc(var(--el) * -1s); }
