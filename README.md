@@ -13,7 +13,7 @@ platform/ Node – FURIDA-Party-Service + Hub (play.furida.workers.dev): Gast-Id
 jasager/  Node – JA-SAGER, zweites FURIDA-Spiel (jasager.furida.workers.dev): Ja/Nein-Fragen, schätzen wie viele Ja sagen. Test: cd jasager; npm test
 echtodergta/  Node – ECHT ODER GTA?, FURIDA-Spiel (echtodergta.furida.workers.dev): echtes Florida-Foto oder GTA-VI-Screenshot? Solo oder im Raum. Bilder: echtodergta/pics.js. Test: cd echtodergta; npm test
 gruenderfieber/ Node – GRÜNDERFIEBER, drittes FURIDA-Spiel (gruenderfieber.furida.workers.dev): Produkt erfinden, zeichnen, pitchen, Spielgeld einsammeln. Test: cd gruenderfieber; npm test
-cloudflare/ Worker, der eine Render-App unter *.furida.workers.dev durchreicht (mit eigenem Ladebildschirm, solange der Server aufwacht)
+cloudflare/ Worker, der eine Render-App unter *.furida.workers.dev durchreicht (schläft der Server, geht es zum Aufwecken auf die onrender-Adresse und danach zurück)
 ```
 
 **Party-System:** Konzept in [docs/party-system-konzept.md](docs/party-system-konzept.md). Test: `cd platform; npm test`.
