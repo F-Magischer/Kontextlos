@@ -80,6 +80,18 @@ input#code { letter-spacing: .3em; text-transform: uppercase; }
 .play { display: grid; gap: 14px; }
 .pic { position: relative; border-radius: 18px; overflow: hidden; background: var(--card2); aspect-ratio: 16 / 9; }
 .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+/* edited looks ("Photoshop" option): colour grade on the picture, a light layer and a vignette on top; the same for real and GTA */
+.pic::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; }
+.pic .tag, .pic .num, .pic .zoom { z-index: 1; }
+.look-1 img { filter: saturate(1.5) contrast(1.15) brightness(1.04); transform: scale(1.06); }
+.look-1::after { background: linear-gradient(135deg, rgba(255,79,163,.4), transparent 55%, rgba(255,159,69,.35)); mix-blend-mode: soft-light; box-shadow: inset 0 0 120px rgba(20,0,40,.6); }
+.look-2 img { filter: saturate(1.35) contrast(1.25) hue-rotate(-8deg); transform: scale(1.06); }
+.look-2::after { background: linear-gradient(180deg, rgba(0,190,210,.4), rgba(255,140,60,.4)); mix-blend-mode: overlay; box-shadow: inset 0 0 100px rgba(0,0,0,.5); }
+.look-3 img { filter: contrast(1.4) saturate(1.7) brightness(1.06); transform: scale(1.06); }
+.look-3::after { background: radial-gradient(70% 60% at 50% 40%, rgba(255,255,255,.28), transparent 70%); mix-blend-mode: screen; box-shadow: inset 0 0 140px rgba(0,0,0,.6); }
+.look-4 img { filter: sepia(.3) saturate(1.6) contrast(1.15); transform: scale(1.06); }
+.look-4::after { background: linear-gradient(160deg, rgba(255,200,120,.4), rgba(120,40,160,.35)); mix-blend-mode: soft-light; box-shadow: inset 0 0 110px rgba(30,0,20,.55); }
+.lightbox .pic { width: min(100%, 160vh); }
 .pic .tag { position: absolute; left: 10px; top: 10px; font-weight: 800; font-size: 15px; padding: 5px 12px; border-radius: 99px; color: #fff; animation: pop .45s cubic-bezier(.2,1.5,.4,1) both; }
 .tag.gta { background: var(--pink); } .tag.real { background: var(--ok); color: var(--bg); }
 .pic .num { position: absolute; left: 8px; top: 8px; font-weight: 800; font-size: 14px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; background: rgba(20,10,36,.7); }
@@ -164,7 +176,7 @@ iframe.party.open { width: 100%; height: 100%; visibility: visible; }
 </div>
 <div id="quitbox" class="modal" hidden><div class="card"><h2>Party verlassen?</h2><p class="muted">Du verlässt die Party und gehst zurück zur Lobby.</p>
 <button id="quitYes">Ja, verlassen</button><button id="quitNo" class="ghost">Nein, zurück</button></div></div>
-<div id="lightbox" class="lightbox" hidden><img alt=""></div>
+<div id="lightbox" class="lightbox" hidden><div class="pic"><img alt=""></div></div>
 <script>
 // the bare Render address is another site: no party, no FURIDA. Always use the public one.
 if (location.hostname.endsWith(".onrender.com")) location.replace("https://echtodergta.furida.workers.dev" + location.pathname + location.search + location.hash);
@@ -180,6 +192,8 @@ const devId = () => { let d = store.get("eg_dev"); if (!d) { d = Math.random().t
 const MODES = { eins: ["Ein Bild", "Echt oder GTA?"], mehrere: ["Vier Bilder", "Welches ist GTA?"] };
 const FINE = `<p class="fine">Fanprojekt, nicht mit Rockstar Games verbunden. GTA-VI-Screenshots © Rockstar Games, geladen von <a href="https://www.rockstargames.com/VI/media/screenshots" target="_blank" rel="noopener">rockstargames.com</a>.
   Die echten Fotos stammen aus Florida, von Wikimedia Commons unter freien Lizenzen – Urheber und Lizenz stehen bei der Auflösung.</p>`;
+const LOOKS = { original: ["Original", "Bilder, wie sie sind"], bearbeitet: ["Photoshop", "Alle Bilder bearbeitet – schwerer"] };
+const bestKey = (m, l) => "eg_best_" + m + (l === "bearbeitet" ? "_ps" : "");
 let ws, me = null, joining = false, st = null, shown = "", ends = 0, sel = null, partyCode = null, solo = null;
 
 // ---------------------------------------------------------------- connection (rooms)
@@ -213,7 +227,7 @@ function startScreen(err) {
   shown = ""; st = null; solo = null; document.body.classList.remove("lobby"); document.body.classList.add("home");
   $("#who").innerHTML = "";
   const code0 = new URLSearchParams(location.search).get("code") || "";
-  const best = (m) => +store.get("eg_best_" + m) || 0;
+  const look0 = store.get("eg_look") || "original", best = (m) => +store.get(bestKey(m, look0)) || 0;
   app.innerHTML = `<div class="start">
     <div class="hero"><span class="label">Bilderrätsel · alleine oder 1–20 Leute</span><h1><span class="e">Echt</span> oder <span class="g">GTA?</span></h1>
       <p class="muted">Florida in echt – oder Leonida aus GTA VI? Sumpf, Strand, Skyline, Highway: Rate bei jedem Bild, ob es ein echtes Foto ist oder ein Screenshot aus dem Spiel. Schneller richtig gibt mehr Punkte.</p>
@@ -221,6 +235,7 @@ function startScreen(err) {
     <div class="choose">
       <div class="card stack"><span class="label">Alleine spielen</span>
         <div class="seg" id="soloMode">${Object.entries(MODES).map(([k, m], i) => `<button data-solo="${k}" class="${(store.get("eg_mode") || "eins") === k ? "on" : ""}">${m[0]}<small>${m[1]}${best(k) ? ` · Rekord ${best(k)}` : ""}</small></button>`).join("")}</div>
+        <div class="seg" id="soloLook">${Object.entries(LOOKS).map(([k, m]) => `<button data-sololook="${k}" class="${look0 === k ? "on" : ""}">${m[0]}<small>${m[1]}</small></button>`).join("")}</div>
         <button id="solo" class="pink">10 Bilder – los!</button></div>
       <div class="card stack">${err ? `<div class="err">${esc(err)}</div>` : ""}<span class="label">Mit Freunden</span>
         <div><label class="label" for="name">Dein Name</label><input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get("eg_name") || "")}"></div>
@@ -229,7 +244,8 @@ function startScreen(err) {
     </div></div>
     ${PARTY ? furidaAd() : ""}${FINE}`;
   app.querySelectorAll("[data-solo]").forEach((b) => b.onclick = () => { store.set("eg_mode", b.dataset.solo); app.querySelectorAll("[data-solo]").forEach((x) => x.classList.toggle("on", x === b)); });
-  $("#solo").onclick = () => startSolo(store.get("eg_mode") || "eins");
+  app.querySelectorAll("[data-sololook]").forEach((b) => b.onclick = () => { store.set("eg_look", b.dataset.sololook); startScreen(); });
+  $("#solo").onclick = () => startSolo(store.get("eg_mode") || "eins", store.get("eg_look") || "original");
   $("#go").onclick = () => {
     const code = $("#code").value.trim().toUpperCase(), name = $("#name").value.trim();
     if (!name) return startScreen("Erst deinen Namen eingeben.");
@@ -253,7 +269,7 @@ function show(d) {
   if (you && !solo) { document.documentElement.style.setProperty("--me", you.color); $("#who").innerHTML = `<span class="code">${esc(d.party || d.code)}</span><b>${esc(you.name)}</b>`; }
   if (solo) $("#who").innerHTML = `<b>Solo</b>`;
   // a round is drawn once (and again after answering), so the pictures don't flicker
-  const key = d.phase === "ask" ? `ask:${d.round}:${d.mine !== null}:${d.playing}` : d.phase === "reveal" ? `reveal:${d.round}` : d.phase + ":" + JSON.stringify(d.players) + d.rounds + d.mode + d.vip;
+  const key = d.phase === "ask" ? `ask:${d.round}:${d.mine !== null}:${d.playing}` : d.phase === "reveal" ? `reveal:${d.round}` : d.phase + ":" + JSON.stringify(d.players) + d.rounds + d.mode + d.look + d.vip;
   if (key === shown) return update();
   shown = key;
   ({ lobby, ask, reveal, end })[d.phase]();
@@ -268,13 +284,15 @@ function lobby() {
       <div class="stack"><img class="qr" src="/qr/${esc(d.code)}.png" alt="QR-Code zum Beitreten"><button class="small" id="share">Link teilen</button></div></div>
     <div class="stack"><span class="label">${on.length} / ${d.max} dabei</span><div class="chips">${d.players.map((p) => `<span class="chip ${p.online ? "" : "off"}" style="background:${esc(p.color)}"><small>${p.vip ? "Boss" : "dabei"}</small>${esc(p.name)}</span>`).join("")}</div></div>
     ${d.vip ? `<div class="card stack"><span class="label">Modus</span><div class="seg">${Object.entries(MODES).map(([k, m]) => `<button data-mode="${k}" class="${k === d.mode ? "on" : ""}">${m[0]}<small>${m[1]}</small></button>`).join("")}</div>
+      <span class="label">Look</span><div class="seg">${Object.entries(LOOKS).map(([k, m]) => `<button data-look="${k}" class="${k === d.look ? "on" : ""}">${m[0]}<small>${m[1]}</small></button>`).join("")}</div>
       <span class="label">Runden</span><div class="seg">${d.roundChoices.map((n) => `<button data-rounds="${n}" class="${n === d.rounds ? "on" : ""}">${n}</button>`).join("")}</div></div>
       <button id="start" class="pink">Los geht's!</button>
       ${d.players.length > 1 ? `<div class="stack"><span class="label">Spieler verwalten</span>${d.players.filter((p) => p.id !== d.you).map((p) => `<div class="mrow"><b style="color:${esc(p.color)}">${esc(p.name)}</b><button class="small ghost" data-kick="${esc(p.id)}">Kicken</button></div>`).join("")}</div>` : ""}`
-      : `<div class="card"><p>${MODES[d.mode][0]} · ${d.rounds} Runden. <b>${esc(d.players.find((p) => p.vip)?.name || "Der Boss")}</b> startet das Spiel.</p></div>`}</div>
+      : `<div class="card"><p>${MODES[d.mode][0]} · ${LOOKS[d.look][0]} · ${d.rounds} Runden. <b>${esc(d.players.find((p) => p.vip)?.name || "Der Boss")}</b> startet das Spiel.</p></div>`}</div>
     <div class="stack"><div class="card stack"><h2>So geht's</h2>
       <p class="muted"><b>Ein Bild:</b> Ist das ein echtes Foto aus Florida oder ein Screenshot aus GTA VI? Tippe auf Echt oder GTA.</p>
       <p class="muted"><b>Vier Bilder:</b> Drei sind echt, eins ist aus GTA. Finde es.</p>
+      <p class="muted"><b>Photoshop:</b> Jedes Bild – echt oder GTA – bekommt einen bearbeiteten Look. Bildqualität verrät dann nichts mehr.</p>
       <p class="muted">Richtig: 100 Punkte, plus bis zu 50 fürs Tempo.</p></div>
     ${PARTY ? furidaAd() : ""}${FINE}</div></div>`;
   $("#copy").onclick = async () => { try { await navigator.clipboard.writeText(d.party || d.code); $("#copied").textContent = "Kopiert!"; } catch { $("#copied").textContent = d.party || d.code; } };
@@ -286,26 +304,28 @@ function lobby() {
     $("#start").onclick = () => act({ a: "start" });
     app.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => act({ a: "settings", mode: b.dataset.mode }));
     app.querySelectorAll("[data-rounds]").forEach((b) => b.onclick = () => act({ a: "settings", rounds: +b.dataset.rounds }));
+    app.querySelectorAll("[data-look]").forEach((b) => b.onclick = () => act({ a: "settings", look: b.dataset.look }));
     app.querySelectorAll("[data-kick]").forEach((b) => b.onclick = () => act({ a: "kick", id: b.dataset.kick }));
   }
 }
 
+const lk = (p) => "look-" + (p.look || 0);
 const img = (p, i) => `<img src="${esc(p.src)}" alt="${st.q.mode === "eins" ? "Echt oder GTA?" : "Bild " + (i + 1)}" draggable="false">`;
 function ask() {
   const d = st, q = d.q, answered = d.mine !== null;
   sel = null;
   let pic, ctl;
   if (q.mode === "eins") {
-    pic = `<div class="pic">${img(q.pics[0], 0)}<button class="zoom" data-zoom="0" aria-label="Groß ansehen">⤢</button></div>`;
+    pic = `<div class="pic ${lk(q.pics[0])}">${img(q.pics[0], 0)}<button class="zoom" data-zoom="0" aria-label="Groß ansehen">⤢</button></div>`;
     ctl = answered ? waitBox(d.mine === "gta" ? "GTA" : "Echt") : !d.playing ? waitBox() :
       `<div class="answer"><button class="real" data-pick="real">ECHT<small>Foto aus Florida</small></button><button class="gta" data-pick="gta">GTA<small>Screenshot</small></button></div>`;
   } else {
-    pic = `<div class="tiles">${q.pics.map((p, i) => `<div class="pic ${answered && d.mine === i ? "sel" : ""}" data-tile="${i}" role="button" tabindex="0" aria-label="Bild ${i + 1}">${img(p, i)}<span class="num">${i + 1}</span><button class="zoom" data-zoom="${i}" aria-label="Bild ${i + 1} groß ansehen">⤢</button></div>`).join("")}</div>`;
+    pic = `<div class="tiles">${q.pics.map((p, i) => `<div class="pic ${lk(p)} ${answered && d.mine === i ? "sel" : ""}" data-tile="${i}" role="button" tabindex="0" aria-label="Bild ${i + 1}">${img(p, i)}<span class="num">${i + 1}</span><button class="zoom" data-zoom="${i}" aria-label="Bild ${i + 1} groß ansehen">⤢</button></div>`).join("")}</div>`;
     ctl = answered ? waitBox("Bild " + (d.mine + 1)) : !d.playing ? waitBox() :
       `<div class="stack"><p class="muted">Drei Bilder sind echt, eins ist aus GTA VI. Tippe es an.</p><button id="lock" class="pink" disabled>Das ist GTA!</button></div>`;
   }
   app.innerHTML = head(MODES[q.mode][1]) + `<div class="play">${pic}<div class="stack">${ctl}<div id="done">${doneList()}</div></div></div>`;
-  app.querySelectorAll("[data-zoom]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); zoom(q.pics[+b.dataset.zoom].src); });
+  app.querySelectorAll("[data-zoom]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); zoom(q.pics[+b.dataset.zoom]); });
   if (answered || !d.playing) return;
   app.querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => { app.querySelectorAll("[data-pick]").forEach((x) => x.disabled = true); act({ a: "answer", pick: b.dataset.pick }); });
   app.querySelectorAll("[data-tile]").forEach((t) => {
@@ -315,7 +335,7 @@ function ask() {
   if ($("#lock")) $("#lock").onclick = () => { if (sel === null) return; $("#lock").disabled = true; act({ a: "answer", pick: sel }); };
 }
 const waitBox = (mine) => `<div class="card wait">${mine ? `<span class="label">Deine Antwort</span><h2>${esc(mine)}</h2><p class="muted">${solo ? "" : "Warte auf die anderen …"}</p>` : `<h2>Gleich bist du dabei.</h2><p class="muted">Ab der nächsten Runde spielst du mit.</p>`}</div>`;
-function zoom(src) { const b = $("#lightbox"); b.firstChild.src = src; b.hidden = false; }
+function zoom(p) { const b = $("#lightbox"), f = b.firstChild; f.className = "pic " + lk(p); f.firstChild.src = p.src; b.hidden = false; }
 $("#lightbox").onclick = () => { $("#lightbox").hidden = true; };
 
 function reveal() {
@@ -324,9 +344,9 @@ function reveal() {
   let pic;
   if (q.mode === "eins") {
     const p = q.pics[0];
-    pic = `<div class="pic">${img(p, 0)}<span class="tag ${p.kind}">${p.kind === "gta" ? "GTA VI · " + esc(p.where) : "Echt · Florida"}</span><button class="zoom" data-zoom="0" aria-label="Groß ansehen">⤢</button></div>`;
+    pic = `<div class="pic ${lk(p)}">${img(p, 0)}<span class="tag ${p.kind}">${p.kind === "gta" ? "GTA VI · " + esc(p.where) : "Echt · Florida"}</span><button class="zoom" data-zoom="0" aria-label="Groß ansehen">⤢</button></div>`;
   } else {
-    pic = `<div class="tiles">${q.pics.map((p, i) => `<div class="pic ${i === q.answer ? "win" : "dim"}">${img(p, i)}<span class="tag ${p.kind}">${p.kind === "gta" ? "GTA" : "Echt"}</span><button class="zoom" data-zoom="${i}" aria-label="Bild ${i + 1} groß ansehen">⤢</button></div>`).join("")}</div>`;
+    pic = `<div class="tiles">${q.pics.map((p, i) => `<div class="pic ${lk(p)} ${i === q.answer ? "win" : "dim"}">${img(p, i)}<span class="tag ${p.kind}">${p.kind === "gta" ? "GTA" : "Echt"}</span><button class="zoom" data-zoom="${i}" aria-label="Bild ${i + 1} groß ansehen">⤢</button></div>`).join("")}</div>`;
   }
   const truth = q.mode === "eins" ? (q.answer === "gta" ? "Das war GTA VI." : "Das war ein echtes Foto.") : `Bild ${q.answer + 1} war GTA.`;
   const verdict = !mine || mine.pick === null ? `<div class="verdict none">Keine Antwort<small>${truth}</small></div>`
@@ -335,20 +355,20 @@ function reveal() {
     return `<div><span style="color:${esc(p.color)}">${esc(p.name)}</span><span class="g ${x.right ? "r" : "w"}">${x.right ? "+" + x.gain : x.pick === null ? "–" : "✗"}</span><span>${p.score}</span></div>`; }).join("")}</div>`;
   const nextBtn = solo || d.vip ? `<button id="next" class="pink">${d.round >= d.rounds ? "Zum Ergebnis" : "Nächstes Bild"}</button>` : `<p class="muted" style="text-align:center">Gleich geht's weiter …</p>`;
   app.innerHTML = head(solo ? "" : "Auflösung") + `<div class="play">${pic}<div class="stack">${verdict}${board}${nextBtn}<div class="credit">${q.pics.map(credit).join("<br>")}</div></div></div>`;
-  app.querySelectorAll("[data-zoom]").forEach((b) => b.onclick = () => zoom(q.pics[+b.dataset.zoom].src));
+  app.querySelectorAll("[data-zoom]").forEach((b) => b.onclick = () => zoom(q.pics[+b.dataset.zoom]));
   $("#next") && ($("#next").onclick = () => act({ a: "next" }));
 }
 
 function end() {
   const d = st;
   if (solo) {
-    const right = solo.log.filter((a) => a.right).length, rec = +store.get("eg_best_" + solo.mode) || 0, me0 = d.players[0];
-    if (me0.score > rec) store.set("eg_best_" + solo.mode, me0.score);
-    app.innerHTML = `<div class="lgrid"><div class="card stack" style="text-align:center"><span class="label">${MODES[solo.mode][0]} · Ergebnis</span><div class="big">${right} / ${solo.log.length}</div>
+    const right = solo.log.filter((a) => a.right).length, rec = +store.get(bestKey(solo.mode, solo.look)) || 0, me0 = d.players[0];
+    if (me0.score > rec) store.set(bestKey(solo.mode, solo.look), me0.score);
+    app.innerHTML = `<div class="lgrid"><div class="card stack" style="text-align:center"><span class="label">${MODES[solo.mode][0]} · ${LOOKS[solo.look][0]} · Ergebnis</span><div class="big">${right} / ${solo.log.length}</div>
       <h2>${me0.score} Punkte${me0.score > rec ? " – neuer Rekord!" : rec ? ` · Rekord ${rec}` : ""}</h2>
       <p class="muted">${right === solo.log.length ? "Perfekt. Du kennst Florida besser als Rockstar." : right >= solo.log.length * .7 ? "Stark – dich legt man nicht so leicht rein." : right >= solo.log.length * .4 ? "Gar nicht so einfach, oder?" : "GTA VI hat dich voll erwischt."}</p></div>
       <div class="stack"><button id="again" class="pink">Nochmal</button><button id="home" class="ghost">Mit Freunden spielen</button>${PARTY ? furidaAd() : ""}</div></div>`;
-    $("#again").onclick = () => startSolo(solo.mode);
+    $("#again").onclick = () => startSolo(solo.mode, solo.look);
     $("#home").onclick = () => startScreen();
     return;
   }
@@ -361,7 +381,7 @@ function end() {
 // ---------------------------------------------------------------- solo: the same rules, played on this page
 const T = { eins: 15, mehrere: 20 };
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-async function startSolo(mode) {
+async function startSolo(mode, look = "original") {
   if (ws) { me = null; ws.onclose = null; ws.close(); ws = null; }
   app.innerHTML = `<div class="card wait"><h2>Bilder werden geladen …</h2></div>`;
   let p;
@@ -372,8 +392,8 @@ async function startSolo(mode) {
     const pics = shuffle([{ ...gta.pop(), kind: "gta" }, ...[0, 1, 2].map(() => ({ ...real.pop(), kind: "real" }))]);
     return { mode, pics, answer: pics.findIndex((x) => x.kind === "gta") };
   });
-  qs.flatMap((q) => q.pics).forEach((x) => { const i = new Image(); i.src = x.src; }); // load ahead
-  solo = { mode, qs, i: -1, log: [], score: 0, streak: 0, t0: 0, rounds };
+  qs.flatMap((q) => q.pics).forEach((x) => { x.look = look === "bearbeitet" ? 1 + (Math.random() * 4 | 0) : 0; const i = new Image(); i.src = x.src; }); // look, and load ahead
+  solo = { mode, look, qs, i: -1, log: [], score: 0, streak: 0, t0: 0, rounds };
   document.body.classList.remove("home");
   history.replaceState(null, "", location.pathname);
   soloNext();
@@ -381,11 +401,11 @@ async function startSolo(mode) {
 const soloView = (phase, extra) => ({ phase, round: solo.i + 1, rounds: solo.rounds, mode: solo.mode, you: "me", vip: true, total: T[solo.mode],
   left: phase === "ask" ? T[solo.mode] * 1000 : 0, playing: true, mine: null, result: null,
   players: [{ id: "me", name: "Du", score: solo.score, online: true }], ...extra });
-const hide = (q) => ({ mode: q.mode, pics: q.pics.map((x) => ({ src: x.src })) });
+const hide = (q) => ({ mode: q.mode, pics: q.pics.map((x) => ({ src: x.src, look: x.look })) });
 function soloNext() {
   solo.i++;
   if (solo.i >= solo.qs.length) {
-    fetch("/api/solo", { method: "POST", body: JSON.stringify({ mode: solo.mode, dev: devId(), answers: solo.log }) }).catch(() => {});
+    fetch("/api/solo", { method: "POST", body: JSON.stringify({ mode: solo.mode, look: solo.look, dev: devId(), answers: solo.log }) }).catch(() => {});
     return show(soloView("end", { round: solo.rounds }));
   }
   solo.t0 = Date.now();

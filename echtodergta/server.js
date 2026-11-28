@@ -99,7 +99,7 @@ const server = http.createServer((req, res) => {
   if (p === "/api/solo" && req.method === "POST") {
     return readJson(req).then((b) => {
       const answers = Array.isArray(b.answers) ? b.answers.slice(0, 20).filter((a) => a && P.known(a.src) && typeof a.right === "boolean").map((a) => ({ src: a.src, kind: P.GTA.some((g) => g.src === a.src) ? "gta" : "real", right: a.right })) : [];
-      if (["eins", "mehrere"].includes(b.mode) && answers.length) S.log("solo", null, String(b.dev || "").slice(0, 40), { mode: b.mode, right: answers.filter((a) => a.right).length, total: answers.length, answers });
+      if (["eins", "mehrere"].includes(b.mode) && answers.length) S.log("solo", null, String(b.dev || "").slice(0, 40), { mode: b.mode, look: b.look === "bearbeitet" ? "bearbeitet" : "original", right: answers.filter((a) => a.right).length, total: answers.length, answers });
       res.writeHead(204).end();
     });
   }
