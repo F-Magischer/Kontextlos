@@ -103,6 +103,12 @@ const server = http.createServer((req, res) => {
       res.writeHead(204).end();
     });
   }
+  if (p === "/api/rank") { // "better than X % of solo games" on the end screen
+    const u = new URL(req.url, "http://x").searchParams, right = Number(u.get("right"));
+    if (!["eins", "mehrere"].includes(u.get("mode")) || !Number.isInteger(right) || right < 0 || right > 10) return res.writeHead(400).end();
+    return S.rank(u.get("mode"), right).then((x) => res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(JSON.stringify(x)))
+      .catch((e) => { console.error(e); res.writeHead(200, { "Content-Type": "application/json" }).end("null"); });
+  }
   const qr = p.match(/^\/qr\/([A-Z]{4})\.png$/);
   if (qr) {
     return QRCode.toBuffer(rooms.get(qr[1])?.invite || `${publicUrl()}/?code=${qr[1]}`, { type: "png", margin: 1, scale: 10, color: { dark: "#1A0B2E", light: "#FFFFFF" } })

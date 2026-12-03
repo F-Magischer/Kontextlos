@@ -16,7 +16,7 @@ const LOOKS = ["original", "bearbeitet"], PRESETS = 4; // edited looks the page 
 const MODS = ["ausschnitt", "unscharf", "schwarzweiss", "blitz"], MOD_BONUS = 25;
 const ZOOM = 2.8; // "ausschnitt": shows about 1/8 of the picture
 const TILES = 4; // pictures in mode "mehrere"
-const T = { eins: 15, mehrere: 20, reveal: 9 }; // seconds
+const T = { eins: 15, mehrere: 20, reveal: 9, count: 3 }; // seconds; count: the 3-2-1 before each picture
 const COLORS = ["#FF4FA3", "#2EE6D6", "#FF9F45", "#B57BFF", "#FFE45C", "#4F8BFF", "#FF6B6B", "#7CF29C", "#F368E0", "#00B8D9",
   "#FFB36B", "#9D7BFF", "#5CE1E6", "#FF7AC6", "#C3F73A", "#FF5E5B", "#45D6A6", "#E0A3FF", "#FFC75F", "#6BCBFF"];
 
@@ -51,14 +51,22 @@ function question(r) {
 }
 const ok = (q, pick) => pick === q.answer;
 
+// how many picked what, without names (the live bar while asking, "7 of 9 were wrong" after)
+function tally(r) {
+  const picks = [...r.answers.values()].map((a) => a.pick);
+  const by = r.q.mode === "eins" ? { real: 0, gta: 0 } : r.q.pics.map(() => 0);
+  picks.forEach((p) => { by[p]++; });
+  return { by, answered: picks.length, of: r.inRound.length };
+}
 // one snapshot per player; while asking, the pictures go out without what they are
 function view(r, id) {
   const q = r.q, open = r.phase === "reveal" || r.phase === "end";
   return {
     phase: r.phase, code: r.code, party: r.party, link: r.invite || `${r.link}/?code=${r.code}`,
     rounds: r.rounds, roundChoices: ROUND_CHOICES, mode: r.mode, look: r.look, mods: r.mods, modChoices: MODS, round: r.round, min: MIN_PLAYERS, max: MAX_PLAYERS, total: T[r.mode],
-    you: id, vip: id === vip(r), left: Math.max(0, r.deadline - Date.now()),
-    q: q && { mode: q.mode, pics: q.pics.map((p) => (open ? { src: p.src, look: p.look, kind: p.kind, credit: p.credit, link: p.link, where: p.where } : { src: p.src, look: p.look, crop: p.crop })), mods: q.mods, answer: open ? q.answer : undefined },
+    you: id, vip: id === vip(r), left: Math.max(0, r.deadline - Date.now()), startsIn: r.phase === "ask" ? Math.max(0, r.started - Date.now()) : 0,
+    tally: q && r.phase !== "lobby" ? tally(r) : null,
+    q: q && { mode: q.mode, pics: q.pics.map((p) => (open ? { src: p.src, look: p.look, crop: p.crop, kind: p.kind, credit: p.credit, link: p.link, where: p.where } : { src: p.src, look: p.look, crop: p.crop })), mods: q.mods, answer: open ? q.answer : undefined },
     mine: r.answers.has(id) ? r.answers.get(id).pick : null, playing: r.inRound.includes(id), result: r.result,
     players: r.order.map((pid) => { const p = r.players.get(pid);
       return { id: pid, name: p.name, color: p.color, score: p.score, streak: p.streak, online: p.online, vip: pid === vip(r), done: r.answers.has(pid) }; }),
@@ -96,8 +104,8 @@ function startRound(r) {
   r.answers = new Map();
   r.result = null;
   r.phase = "ask";
-  r.started = Date.now();
-  later(r, T[r.mode], () => reveal(r));
+  r.started = Date.now() + (T.count * 1000) / SPEED; // answers count from here, after the countdown
+  later(r, T[r.mode] + T.count, () => reveal(r));
   push(r);
 }
 
@@ -154,7 +162,7 @@ function onPlayer(r, id, d) {
     push(r);
   } else if (d.a === "answer" && r.phase === "ask" && r.inRound.includes(id) && !r.answers.has(id)) {
     const valid = r.q.mode === "eins" ? d.pick === "gta" || d.pick === "real" : Number.isInteger(d.pick) && d.pick >= 0 && d.pick < r.q.pics.length;
-    if (!valid) return;
+    if (!valid || Date.now() < r.started) return;
     r.answers.set(id, { pick: d.pick, at: Date.now() });
     push(r);
     checkAll(r);

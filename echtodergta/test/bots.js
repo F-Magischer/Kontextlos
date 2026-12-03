@@ -45,10 +45,14 @@ const kindOf = (src) => (P.GTA.some((g) => g.src === src) ? "gta" : "real");
     assert.strictEqual(s.q.pics[0].kind, undefined, "no kind while asking");
     assert.strictEqual(s.q.pics[0].look, 0, "original look");
     const truth = kindOf(s.q.pics[0].src);
+    if (round === 1) { a.act({ a: "answer", pick: truth }); await wait(5); } // during the countdown: ignored
+    await wait(s.startsIn + 20);
     a.act({ a: "answer", pick: "maybe" }); // invalid: ignored
     a.act({ a: "answer", pick: truth });
     b.act({ a: "answer", pick: truth === "gta" ? "real" : "gta" }); // both answered: reveal at once
     const r = (await a.next((m) => m.t === "state" && m.d.phase === "reveal" && m.d.round === round)).d;
+    assert.deepStrictEqual(r.tally.by[truth], 1, "one right answer counted");
+    assert.strictEqual(r.tally.answered, 2);
     assert.strictEqual(r.q.answer, truth);
     assert.ok(r.q.pics[0].credit, "credit shown after the answer");
     const me = r.result.picks[r.you];
@@ -71,6 +75,7 @@ const kindOf = (src) => (P.GTA.some((g) => g.src === src) ? "gta" : "real");
   const s = (await a.next((m) => m.t === "state" && m.d.phase === "ask" && m.d.mode === "mehrere")).d;
   assert.strictEqual(s.q.pics.length, 4);
   const kinds = s.q.pics.map((p) => kindOf(p.src));
+  await wait(s.startsIn + 20);
   assert.strictEqual(kinds.filter((k) => k === "gta").length, 1, "one GTA picture");
   assert.ok(s.q.pics.every((p) => p.look >= 1 && p.look <= 4), "every picture edited, real and GTA alike");
   assert.deepStrictEqual(s.q.mods, ["ausschnitt", "blitz"]);

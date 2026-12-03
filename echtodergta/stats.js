@@ -14,4 +14,13 @@ function log(type, room, dev, data) {
     .catch((e) => console.error("stats:", e.message));
 }
 
-module.exports = { log };
+// share of finished solo games (same mode, 10 pictures) with fewer right answers; null while there is too little data
+async function rank(mode, right) {
+  if (!db) return null;
+  await ready;
+  const r = await db.query(`select count(*) filter (where (data->>'right')::int < $2) worse, count(*) n from ${TABLE} where type = 'solo' and data->>'mode' = $1 and (data->>'total')::int = 10`, [mode, right]);
+  const n = +r.rows[0].n;
+  return n >= 20 ? { better: Math.round((100 * r.rows[0].worse) / n), n } : null;
+}
+
+module.exports = { log, rank };
